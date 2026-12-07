@@ -27,9 +27,10 @@ chrome.storage.local
     originalToken = apiToken;
     input.value = apiToken;
     testingCookies = Array.isArray(storedCookies)
-      ? storedCookies.map(({ label, name }) => ({
+      ? storedCookies.map(({ label, name, value }) => ({
           label: label || "",
           name: name || "",
+          value: value ?? "1",
         }))
       : [];
     renderCookieSettings();
@@ -39,7 +40,7 @@ function renderCookieSettings() {
   cookieSettings.innerHTML = testingCookies
     .map(
       (cookie, index) =>
-        `<div class="cookie-setting" data-cookie-index="${index}"><label>Label<input class="cookie-label" type="text" value="${escapeHtml(cookie.label)}" placeholder="Test cookie label"></label><label>Cookie name<input class="cookie-name-input" type="text" value="${escapeHtml(cookie.name)}" placeholder="Technical cookie name"></label><button class="remove-cookie danger-button icon-action" type="button" aria-label="Remove cookie ${escapeHtml(cookie.label || cookie.name || index + 1)}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13M10 11v6M14 11v6"></path></svg></button></div>`,
+        `<div class="cookie-setting" data-cookie-index="${index}"><label>Label<input class="cookie-label" type="text" value="${escapeHtml(cookie.label)}" placeholder="Test cookie label"></label><label>Cookie name<input class="cookie-name-input" type="text" value="${escapeHtml(cookie.name)}" placeholder="Technical cookie name"></label><label>Value<input class="cookie-value-input" type="text" value="${escapeHtml(cookie.value ?? "1")}" placeholder="1"></label><button class="remove-cookie danger-button icon-action" type="button" aria-label="Remove cookie ${escapeHtml(cookie.label || cookie.name || index + 1)}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13M10 11v6M14 11v6"></path></svg></button></div>`,
     )
     .join("");
   cookieSettings
@@ -63,6 +64,7 @@ function updateCookieSettings() {
     (row) => ({
       label: row.querySelector(".cookie-label").value.trim(),
       name: row.querySelector(".cookie-name-input").value.trim(),
+      value: row.querySelector(".cookie-value-input").value,
     }),
   );
   clearTimeout(cookieSaveTimer);
@@ -195,7 +197,7 @@ resetSettingsButton?.addEventListener("click", async () => {
     !window.confirm(
       "Reset all settings?\n\n" +
         "• The API token will be removed.\n" +
-        "• Testing cookies will be restored to their default values.\n" +
+        "• Testing cookie settings will be removed.\n" +
         "• UI states and snippet options will be reset.\n\n" +
         "This action cannot be undone.",
     )
@@ -246,6 +248,6 @@ input?.addEventListener("keydown", (event) => {
 });
 
 addCookieButton?.addEventListener("click", () => {
-  testingCookies.push({ label: "", name: "" });
+  testingCookies.push({ label: "", name: "", value: "1" });
   renderCookieSettings();
 });

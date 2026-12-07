@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.5] - 2026-12-07
+
+### Added
+
+- Added a configurable cookie value field with `1` as the default for new and existing cookie entries.
+- Cookie values are now used consistently when setting, verifying and copying cookie commands.
+
 ## [1.3.4] - 2026-11-13
 
 ### Changed

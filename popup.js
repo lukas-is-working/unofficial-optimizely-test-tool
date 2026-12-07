@@ -82,7 +82,9 @@ async function readCookieState() {
     values = [];
   }
   document.querySelectorAll(".cookie-toggle").forEach((toggle, index) => {
-    toggle.checked = Boolean(values[index]?.value === "1");
+    toggle.checked = Boolean(
+      values[index]?.value === configuredCookies[index]?.value,
+    );
   });
 }
 
@@ -101,7 +103,7 @@ async function updateCookie(toggle) {
       await chrome.cookies.set({
         url,
         name: toggle.dataset.cookie,
-        value: "1",
+        value: toggle.dataset.cookieValue ?? "1",
         path: "/",
         expirationDate: Math.floor(Date.now() / 1000) + cookieLifetimeSeconds,
         secure: new URL(tab.url).protocol === "https:",
@@ -112,7 +114,7 @@ async function updateCookie(toggle) {
         name: toggle.dataset.cookie,
         ...cookieStore,
       });
-      verified = cookie?.value === "1";
+      verified = cookie?.value === (toggle.dataset.cookieValue ?? "1");
       setMessage(verified ? "Cookie set" : "Cookie could not be verified");
     } else {
       await chrome.cookies.remove({
@@ -888,7 +890,7 @@ function renderCookieModes() {
   container.innerHTML = configuredCookies
     .map(
       (cookie, index) =>
-        `<div class="toggle-row"><label class="toggle-control"><span><strong>${escapeHtml(cookie.label || cookie.name)}</strong><small class="cookie-name">${escapeHtml(cookie.name)}</small></span><input class="cookie-toggle" type="checkbox" data-cookie="${escapeHtml(cookie.name)}"><span class="switch" aria-hidden="true"></span></label><button class="copy-cookie" data-copy-cookie="${index}" title="Copy cookie command">Copy command</button></div>`,
+        `<div class="toggle-row"><label class="toggle-control"><span><strong>${escapeHtml(cookie.label || cookie.name)}</strong><small class="cookie-name">${escapeHtml(cookie.name)}</small></span><input class="cookie-toggle" type="checkbox" data-cookie="${escapeHtml(cookie.name)}" data-cookie-value="${escapeHtml(cookie.value ?? "1")}"><span class="switch" aria-hidden="true"></span></label><button class="copy-cookie" data-copy-cookie="${index}" title="Copy cookie command">Copy command</button></div>`,
     )
     .join("");
   container
@@ -899,7 +901,12 @@ function renderCookieModes() {
   container.querySelectorAll("[data-copy-cookie]").forEach((button) =>
     button.addEventListener("click", () => {
       const cookie = configuredCookies[Number(button.dataset.copyCookie)];
-      copyCookieCommand(cookie.name, cookie.label || "Cookie", button);
+      copyCookieCommand(
+        cookie.name,
+        cookie.value ?? "1",
+        cookie.label || "Cookie",
+        button,
+      );
     }),
   );
 }
@@ -922,7 +929,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     : "Unavailable";
   const cookies = await chrome.storage.local.get({ testingCookies: [] });
   configuredCookies = Array.isArray(cookies.testingCookies)
-    ? cookies.testingCookies.filter((cookie) => cookie.name)
+    ? cookies.testingCookies
+        .filter((cookie) => cookie.name)
+        .map((cookie) => ({ ...cookie, value: cookie.value ?? "1" }))
     : [];
   cookieNames = configuredCookies.map((cookie) => cookie.name);
   const storedApi = await chrome.storage.local.get({
@@ -1147,13 +1156,13 @@ function csvValue(value) {
   return `"${String(value).replaceAll('"', '""')}"`;
 }
 
-async function copyCookieCommand(cookieName, label, button) {
+async function copyCookieCommand(cookieName, cookieValue, label, button) {
   if (!cookieName) {
     setMessage("Cookie name unavailable");
     return;
   }
 
-  const command = `document.cookie = ${JSON.stringify(`${cookieName}=1; path=/`)};`;
+  const command = `document.cookie = ${JSON.stringify(`${cookieName}=${cookieValue}; path=/`)};`;
   try {
     await navigator.clipboard.writeText(command);
   } catch (_) {

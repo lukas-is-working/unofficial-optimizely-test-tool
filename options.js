@@ -237,6 +237,7 @@ toggleTokenButton?.addEventListener("click", () => {
   );
   toggleTokenButton.title = visible ? "Show API token" : "Hide API token";
   toggleTokenButton.setAttribute("aria-pressed", String(!visible));
+  toggleTokenButton.classList.toggle("is-visible", !visible);
 });
 
 input?.addEventListener("keydown", (event) => {

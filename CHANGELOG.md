@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.3.6] - 2026-12-14
+
+### Improved
+
+- Removed the API experiment status badge from individual experiment cards; the page-level runtime and experiment statuses remain.
+- Removed the aggregated “Last updated” timestamp from API metadata while retaining the timestamp within each experiment card.
+- Improved cookie settings field proportions to give cookie names more room and keep the value field compact.
+- Updated the API token visibility icon to show a slash when the token is visible.
+
 ## [1.3.5] - 2026-12-07
 
 ### Added

@@ -209,6 +209,13 @@ body.options-page {
   stroke-linejoin: round;
   stroke-width: 1.8;
 }
+.visibility-slash {
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.visibility-button.is-visible .visibility-slash {
+  opacity: 1;
+}
 .secret-input .visibility-button:hover {
   border-color: #9da7a1;
   background: #e7eae8;
@@ -224,7 +231,9 @@ body.options-page {
 }
 .cookie-setting {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-template-columns:
+    minmax(0, 1fr) minmax(0, 1.5fr) minmax(72px, 0.65fr)
+    auto;
   gap: 8px;
   align-items: end;
 }

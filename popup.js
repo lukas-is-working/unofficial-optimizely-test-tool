@@ -239,12 +239,6 @@ async function enrichWithApi(state) {
   state.experiments = state.experiments.map((experiment) =>
     mergeExperiment(experiment, records.get(experiment.id)),
   );
-  const apiDates = state.experiments
-    .map((experiment) => experiment.lastUpdated)
-    .filter(Boolean)
-    .sort();
-  if (apiDates.length)
-    state.metadata.lastUpdateTime = apiDates[apiDates.length - 1];
   state.metadata.apiLoaded = true;
   state.apiConfigured = true;
   state.apiPending = false;
@@ -359,7 +353,6 @@ function mergeExperiment(runtime, api) {
     ...runtime,
     name: api.name || runtime.name,
     lastUpdated: api.lastUpdated || runtime.lastUpdated,
-    status: api.status || runtime.status,
     audiences,
     // Keep the runtime order: Optimizely force-links use this index, not the
     // variation ID. API data enriches names but must not reorder variants.
@@ -378,29 +371,28 @@ function normalizeExperiment(record) {
     }
     return "";
   };
-  const date = (keys) => {
-    const containers = [
+  const dateKeys = [
+    "last_modified",
+    "last_modified_time",
+    "lastModified",
+    "last_updated",
+    "last_updated_at",
+    "updated_at",
+    "updatedAt",
+    "modified_at",
+  ];
+  const lastUpdated =
+    [
       source,
       source.schedule,
       source.timeline,
       source.dates,
       source.execution,
       source.lifecycle,
-    ].filter(Boolean);
-    return (
-      containers
-        .flatMap((container) => keys.map((key) => container[key]))
-        .find(Boolean) || findNested(source, keys)
-    );
-  };
-  const status = formatStatus(
-    source.status ||
-      source.state ||
-      source.lifecycle_status ||
-      source.lifecycleStatus ||
-      source.schedule?.status ||
-      "",
-  );
+    ]
+      .filter(Boolean)
+      .flatMap((container) => dateKeys.map((key) => container[key]))
+      .find(Boolean) || findNested(source, dateKeys);
   const variationsSource =
     source.variations ||
     source.variation ||
@@ -416,23 +408,13 @@ function normalizeExperiment(record) {
   return {
     id: String(source.id || source.experiment_id || source.experimentId || ""),
     name: source.name || source.experiment_name || source.experimentName || "",
-    status,
+    lastUpdated,
     audiences: readAudienceEntries(
       source.audiences ||
         source.audience ||
         source.targeting?.audiences ||
         source.targeting_audiences,
     ),
-    lastUpdated: date([
-      "last_modified",
-      "last_modified_time",
-      "lastModified",
-      "last_updated",
-      "last_updated_at",
-      "updated_at",
-      "updatedAt",
-      "modified_at",
-    ]),
     variations: variationEntries
       .map((variation, index) => ({
         id: String(
@@ -475,20 +457,6 @@ function readAudienceEntries(value) {
         String(audience.id || ""),
     }))
     .filter((audience) => audience.id || audience.name);
-}
-
-function formatStatus(value) {
-  const normalized = String(value || "").toLowerCase();
-  return (
-    {
-      running: "Running",
-      active: "Active",
-      paused: "Paused",
-      draft: "Draft",
-      archived: "Archived",
-      completed: "Completed",
-    }[normalized] || value
-  );
 }
 
 function buildForceLink(variation) {
@@ -612,7 +580,6 @@ function render(state) {
     state.apiPending ? "Loading ..." : valueOrUnavailable(value);
   $("#metadata").innerHTML = [
     ["Snippet revision", valueOrUnavailable(metadata.snippetRevision)],
-    ["Last updated", apiValue(formatDate(metadata.lastUpdateTime))],
     [
       "API checked",
       state.apiPending
@@ -661,21 +628,12 @@ function render(state) {
             : "";
           const apiDetails =
             state.apiConfigured === false ? " api-unavailable" : "";
-          const experimentStatus = experiment.status || "Available with API";
-          const experimentStatusClass = /running|active|live/i.test(
-            experimentStatus,
-          )
-            ? "is-success"
-            : /draft|paused|archived/i.test(experimentStatus)
-              ? "is-warning"
-              : "is-neutral";
           const currentVariant =
             variants.find((variant) => variant.id === experiment.variationId) ||
             variants[0];
-          const summaryStatus = `<span class="status-badge ${experimentStatusClass}${apiDetails}">Status: ${escapeHtml(experimentStatus)}</span>`;
           const experimentTitle = experimentUrl
-            ? `<a class="experiment-link" href="${experimentUrl}" target="_blank" rel="noopener">${escapeHtml(experiment.name)} <span class="external-link-icon" aria-hidden="true">↗</span></a>${summaryStatus}`
-            : `${escapeHtml(experiment.name)}${summaryStatus}`;
+            ? `<a class="experiment-link" href="${experimentUrl}" target="_blank" rel="noopener">${escapeHtml(experiment.name)} <span class="external-link-icon" aria-hidden="true">↗</span></a>`
+            : escapeHtml(experiment.name);
           const forceLink = buildForceLink(currentVariant);
           const audienceBadges = experiment.audiences?.length
             ? `<div class="audience-section"><strong class="audience-title">Audiences</strong><div class="audience-badges" aria-label="Audiences">${experiment.audiences.map((audience) => `<span class="audience-badge">${escapeHtml(audience.name || audience.id)}</span>`).join("")}</div></div>`
@@ -685,7 +643,7 @@ function render(state) {
             ? "Share links are provided through API metadata."
             : "Opens this variant directly without the extension.";
           const isOpen = experimentPanelState[String(experiment.id)] !== false;
-          return `<details class="experiment" data-experiment-panel="${escapeHtml(experiment.id)}"${isOpen ? " open" : ""}><summary class="experiment-summary"><span class="experiment-name">${experimentTitle}<small class="experiment-id">Experiment ID: ${escapeHtml(experiment.id)}</small></span><span class="experiment-chevron" aria-hidden="true">⌄</span></summary><div class="experiment-body">${audienceBadges}<span class="experiment-status status-badge ${experimentStatusClass}${apiDetails}">Status: ${escapeHtml(experimentStatus)}</span><div class="variant-row"><select data-experiment="${escapeHtml(experiment.id)}">${options}</select><button class="copy" data-copy="${escapeHtml(experiment.id)}" title="Copy JavaScript snippet for the selected variant">Copy variant snippet</button></div><small class="variant-id">Variant ID: ${escapeHtml(experiment.variationId || "unknown")}</small><small class="experiment-updated${apiDetails}">Last updated: ${escapeHtml(formatDate(experiment.lastUpdated) || "Available with API")}</small><div class="force-link-card${linkDisabled ? " api-disabled" : ""}"><div class="force-link-title"><strong>Variant share link</strong><button class="info-icon" type="button" title="This link only works for the current page. Generate a new link when testing another page." aria-label="This link only works for the current page. Generate a new link when testing another page.">i</button></div><small>${linkHint}</small><div class="force-link-actions"><button class="copy-force-link" data-force-link-copy="${escapeHtml(experiment.id)}" ${linkDisabled ? "disabled" : ""}>Copy link</button><button class="show-qr" data-qr="${escapeHtml(experiment.id)}" ${linkDisabled ? "disabled" : ""}>QR code</button></div><input type="hidden" value="${escapeHtml(forceLink)}" data-force-link="${escapeHtml(experiment.id)}"><img class="force-qr" data-qr-image="${escapeHtml(experiment.id)}" alt="QR code for the variant" hidden></div></div></details>`;
+          return `<details class="experiment" data-experiment-panel="${escapeHtml(experiment.id)}"${isOpen ? " open" : ""}><summary class="experiment-summary"><span class="experiment-name">${experimentTitle}<small class="experiment-id">Experiment ID: ${escapeHtml(experiment.id)}</small></span><span class="experiment-chevron" aria-hidden="true">⌄</span></summary><div class="experiment-body">${audienceBadges}<div class="variant-row"><select data-experiment="${escapeHtml(experiment.id)}">${options}</select><button class="copy" data-copy="${escapeHtml(experiment.id)}" title="Copy JavaScript snippet for the selected variant">Copy variant snippet</button></div><small class="variant-id">Variant ID: ${escapeHtml(experiment.variationId || "unknown")}</small><div class="force-link-card${linkDisabled ? " api-disabled" : ""}"><div class="force-link-title"><strong>Variant share link</strong><button class="info-icon" type="button" title="This link only works for the current page. Generate a new link when testing another page." aria-label="This link only works for the current page. Generate a new link when testing another page.">i</button></div><small>${linkHint}</small><div class="force-link-actions"><button class="copy-force-link" data-force-link-copy="${escapeHtml(experiment.id)}" ${linkDisabled ? "disabled" : ""}>Copy link</button><button class="show-qr" data-qr="${escapeHtml(experiment.id)}" ${linkDisabled ? "disabled" : ""}>QR code</button></div><input type="hidden" value="${escapeHtml(forceLink)}" data-force-link="${escapeHtml(experiment.id)}"><img class="force-qr" data-qr-image="${escapeHtml(experiment.id)}" alt="QR code for the variant" hidden></div></div></details>`;
         })
         .join("")
     : '<p class="empty">No experiments detected.</p>';
@@ -693,6 +651,16 @@ function render(state) {
   document
     .querySelectorAll(".experiment-chevron")
     .forEach((chevron) => chevron.remove());
+  document.querySelectorAll("[data-experiment-panel]").forEach((panel) => {
+    const experiment = state.experiments.find(
+      (item) => String(item.id) === panel.dataset.experimentPanel,
+    );
+    if (!experiment?.lastUpdated) return;
+    const timestamp = document.createElement("small");
+    timestamp.className = `experiment-updated${state.apiConfigured === false ? " api-unavailable" : ""}`;
+    timestamp.textContent = `Last updated: ${formatDate(experiment.lastUpdated)}`;
+    panel.querySelector(".variant-id")?.after(timestamp);
+  });
   document.querySelectorAll("[data-experiment-panel]").forEach((panel) =>
     panel.addEventListener("toggle", () => {
       experimentPanelState[panel.dataset.experimentPanel] = panel.open;

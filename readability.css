@@ -80,18 +80,6 @@ small {
   font-weight: 400;
 }
 
-.experiment-status {
-  display: block;
-  width: fit-content;
-  margin: 4px 0 7px;
-  font-size: 11px;
-  font-weight: 400;
-}
-
-.experiment-body > .experiment-status {
-  display: none;
-}
-
 .status-badge {
   display: inline-flex;
   align-items: center;
@@ -136,10 +124,6 @@ small {
   border-color: #cbd2ce;
   background: #f3f5f4;
   color: #40574e;
-}
-.experiment-name > .status-badge {
-  display: flex;
-  margin-top: 4px;
 }
 .experiment {
   padding: 0;
